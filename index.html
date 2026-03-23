@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>赛博投票 | 游戏·TikTok 次元抉择</title>
+    <!-- 引入QRCode库 -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs2-fix@0.0.1/qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* 避免投票时意外选中文字，不影响输入 */
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #0a0f1e, #03050b);
+            background-attachment: fixed;
+            font-family: 'Orbitron', 'Segoe UI', 'Poppins', 'Rajdhani', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* 赛博网格 + 霓虹光效 */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 255, 0.08) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 0, 255, 0.08) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* 主容器 - 玻璃面板 */
+        .cyber-card {
+            position: relative;
+            z-index: 10;
+            max-width: 1100px;
+            width: 100%;
+            background: rgba(8, 12, 25, 0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 70px;
+            border: 1px solid rgba(0, 255, 255, 0.6);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 255, 255, 0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+            padding: 40px 25px 55px;
+            transition: all 0.3s;
+        }
+
+        /* 标题区 加大加粗黑色但带赛博描边 */
+        .title-area {
+            text-align: center;
+            margin-bottom: 55px;
+            position: relative;
+        }
+        .main-title {
+            font-size: 64px;
+            font-weight: 900;
+            color: #000000;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, #ffffff 0%, #c0fffc 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: black;
+            text-shadow: 0 0 5px #0ff, 0 0 12px #f0f, 0 0 1px black;
+            font-family: 'Orbitron', 'Impact', monospace;
+            transform: skew(-2deg);
+        }
+        /* 增强黑色主体但让霓虹光环更明显 */
+        .main-title span {
+            background: #000000d0;
+            display: inline-block;
+            padding: 0 12px;
+            border-radius: 80px;
+            text-shadow: 0 0 8px cyan, 0 0 3px magenta;
+        }
+
+        .glow-line {
+            width: 180px;
+            height: 4px;
+            background: linear-gradient(90deg, #ff00cc, #00ffff, #ff00cc);
+            margin: 18px auto 0;
+            border-radius: 4px;
+            box-shadow: 0 0 12px #0ff;
+        }
+
+        /* 气泡三兄弟 */
+        .bubbles-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 45px;
+            margin: 40px 0 30px;
+            padding: 10px;
+        }
+
+        /* 气泡通用样式 */
+        .bubble {
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.34, 1.2, 0.64, 1);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(255,255,200,0.2), inset 0 -8px 0 rgba(0,0,0,0.2);
+            backdrop-filter: blur(2px);
+            position: relative;
+        }
+
+        /* 独立颜色背景 + 霓虹光晕 */
+        .bubble-purple {
+            background: radial-gradient(circle at 35% 30%, #b721ff, #6a0dad);
+            box-shadow: 0 0 25px #b721ff, 0 0 8px #a855f7, inset 0 1px 3px rgba(255,255,255,0.5);
+        }
+        .bubble-blue {
+            background: radial-gradient(circle at 30% 35%, #1e90ff, #0b3b8f);
+            box-shadow: 0 0 28px #1e90ff, 0 0 12px #00a6ff;
+        }
+        .bubble-black {
+            background: radial-gradient(circle at 40% 35%, #2c2f3a, #03050b);
+            box-shadow: 0 0 28px #6b21a0, 0 0 8px #9400ff;
+            border: 1px solid #7b2cbf;
+        }
+
+        .bubble span {
+            font-size: 34px;
+            font-weight: 900;
+            color: white;
+            text-shadow: 0 2px 5px black, 0 0 12px rgba(0,0,0,0.5);
+            letter-spacing: 2px;
+            font-family: 'Orbitron', 'Rajdhani', monospace;
+            background: rgba(0,0,0,0.3);
+            padding: 8px 18px;
+            border-radius: 60px;
+            backdrop-filter: blur(2px);
+        }
+
+        /* 弹跳特效 */
+        .bounce-effect {
+            animation: bouncePop 0.3s ease-out forwards;
+        }
+
+        @keyframes bouncePop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+            100% { transform: scale(1.02); }
+        }
+
+        /* 已经投票后禁用样式 */
+        .bubble.disabled-bubble {
+            filter: grayscale(0.3);
+            cursor: default;
+            opacity: 0.7;
+            pointer-events: none;
+            transition: 0.2s;
+        }
+
+        /* 感谢框 - 赛博风格 */
+        .cyber-toast {
+            visibility: hidden;
+            min-width: 320px;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(20px);
+            border-left: 8px solid #0ff;
+            border-right: 2px solid #f0f;
+            color: #0ff;
+            text-align: center;
+            border-radius: 60px;
+            padding: 18px 28px;
+            position: fixed;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%) scale(0.85);
+            font-size: 24px;
+            font-weight: bold;
+            font-family: 'Orbitron', monospace;
+            letter-spacing: 1px;
+            z-index: 2000;
+            transition: visibility 0.2s, opacity 0.2s, transform 0.25s;
+            opacity: 0;
+            box-shadow: 0 0 20px cyan, 0 0 8px magenta;
+            white-space: nowrap;
+        }
+        .cyber-toast.show {
+            visibility: visible;
+            opacity: 1;
+            transform: translateX(-50%) scale(1);
+        }
+
+        /* 二维码区域 赛博融合 */
+        .qrcode-panel {
+            margin-top: 48px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            border-top: 1px solid rgba(0, 255, 255, 0.4);
+            padding-top: 32px;
+        }
+        .qr-glass {
+            background: #050a15c9;
+            backdrop-filter: blur(4px);
+            padding: 12px;
+            border-radius: 42px;
+            border: 1px solid #0ff;
+            box-shadow: 0 0 12px rgba(0, 255, 255, 0.3);
+            display: inline-block;
+        }
+        #qrcode {
+            width: 128px;
+            height: 128px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .qr-label {
+            margin-top: 14px;
+            font-size: 13px;
+            color: #0ff;
+            background: #000000aa;
+            padding: 5px 18px;
+            border-radius: 30px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            font-family: monospace;
+        }
+
+        /* 投票计数角标 (酷炫效果, 不干扰主体) */
+        .vote-stats {
+            text-align: center;
+            margin-top: 20px;
+            font-family: monospace;
+            font-size: 14px;
+            color: #0ff;
+            text-shadow: 0 0 3px magenta;
+            background: #00000066;
+            width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
+            padding: 6px 18px;
+            border-radius: 80px;
+            backdrop-filter: blur(4px);
+        }
+
+        @media (max-width: 780px) {
+            .bubble { width: 180px; height: 180px; }
+            .bubble span { font-size: 24px; }
+            .main-title { font-size: 42px; }
+            .cyber-toast { font-size: 18px; white-space: nowrap; min-width: 260px; padding: 12px 18px; bottom: 20px; }
+            .bubbles-container { gap: 20px; }
+        }
+
+        @media (max-width: 620px) {
+            .bubble { width: 140px; height: 140px; }
+            .bubble span { font-size: 20px; }
+            .main-title { font-size: 32px; }
+        }
+
+        footer {
+            text-align: center;
+            font-size: 10px;
+            color: #6c7a8e;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="cyber-card">
+    <!-- 上方黑色加大加粗字体，主题游戏/TikTok -->
+    <div class="title-area">
+        <div class="main-title"><span>你喜欢做什么呢？</span></div>
+        <div class="glow-line"></div>
+        <div style="font-size: 14px; margin-top: 12px; letter-spacing: 2px; color: #0ff; text-transform: uppercase;">⚡ GAME · TIKTOK · 赛博次元 ⚡</div>
+    </div>
+
+    <!-- 三个酷炫气泡 紫色/蓝色/黑色 -->
+    <div class="bubbles-container">
+        <!-- 紫色气泡 玩游戏 -->
+        <div id="voteGame" class="bubble bubble-purple" data-value="玩游戏">
+            <span>🎮 玩游戏</span>
+        </div>
+        <!-- 蓝色气泡 拍视频 -->
+        <div id="voteVideo" class="bubble bubble-blue" data-value="拍视频">
+            <span>📱 拍视频</span>
+        </div>
+        <!-- 黑色气泡 刷视频 -->
+        <div id="voteScroll" class="bubble bubble-black" data-value="刷视频">
+            <span>🌀 刷视频</span>
+        </div>
+    </div>
+
+    <!-- 动态投票统计（可选彩蛋）展示参与热情 -->
+    <div class="vote-stats" id="statsArea">
+        💿 赛博信号 · 等待你的选择 💿
+    </div>
+
+    <!-- 二维码展示区 -->
+    <div class="qrcode-panel">
+        <div class="qr-glass">
+            <div id="qrcode"></div>
+        </div>
+        <div class="qr-label">📡 扫码进入 · 霓虹投票站 📡</div>
+        <footer>⚡ 中国智造 · 赛博互动 ⚡</footer>
+    </div>
+</div>
+
+<!-- 感谢浮层 -->
+<div id="thanksToast" class="cyber-toast">✅ 已经收到您的答案，谢谢！</div>
+
+<script>
+    (function() {
+        // ---------- 投票核心逻辑 ----------
+        // 每个用户只能投票一次（基于 localStorage 记录，防止同一设备多次投票）
+        const VOTED_KEY = 'cyber_vote_submitted';
+        // 用于存储投票结果（展示给老师可查看控制台，也可以存计数值）
+        let voteData = {
+           玩游戏: 0,
+           拍视频: 0,
+           刷视频: 0
+        };
+        
+        // 从localStorage加载已有统计（如果需要展示持久化趋势，简单做累计展示，但不是关键，关键是不能重复投票）
+        // 但为满足 "每位用户只能选择一个" 且 刷新不能再次投，已经投过禁止再次点击。
+        // 为了统计更炫酷，我们加载历史记录，控制台可见。
+        if(localStorage.getItem('vote_stats')) {
+            try {
+                let saved = JSON.parse(localStorage.getItem('vote_stats'));
+                if(saved && typeof saved === 'object') {
+                    voteData = saved;
+                }
+            } catch(e) {}
+        }
+        
+        // 更新显示计数（可选展示趣味数据）
+        function updateStatsDisplay() {
+            const statsDiv = document.getElementById('statsArea');
+            if(statsDiv) {
+                const total = voteData.玩游戏 + voteData.拍视频 + voteData.刷视频;
+                statsDiv.innerHTML = `✨ 赛博共振 ✨ 玩游戏:${voteData.玩游戏} &nbsp;| 拍视频:${voteData.拍视频} &nbsp;| 刷视频:${voteData.刷视频} &nbsp;| 总信号:${total}`;
+            }
+        }
+        
+        // 保存投票统计到localStorage
+        function persistStats() {
+            localStorage.setItem('vote_stats', JSON.stringify(voteData));
+        }
+        
+        // 显示感谢框，并自动2.8秒消失
+        function showThanks() {
+            const toast = document.getElementById('thanksToast');
+            if(!toast) return;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2800);
+        }
+        
+        // 检查是否已经投过票
+        function hasVoted() {
+            return localStorage.getItem(VOTED_KEY) === 'true';
+        }
+        
+        // 投票主方法
+        function castVote(choice) {
+            if(hasVoted()) {
+                // 已经投票过，显示不同的提示但不出感谢框，提醒用户
+                const alreadyToast = document.createElement('div');
+                alreadyToast.innerText = '⚠️ 你已经投过票啦！每人仅限一次 ⚠️';
+                alreadyToast.style.position = 'fixed';
+                alreadyToast.style.bottom = '100px';
+                alreadyToast.style.left = '50%';
+                alreadyToast.style.transform = 'translateX(-50%)';
+                alreadyToast.style.backgroundColor = '#000000cc';
+                alreadyToast.style.color = '#ff66cc';
+                alreadyToast.style.backdropFilter = 'blur(8px)';
+                alreadyToast.style.padding = '12px 24px';
+                alreadyToast.style.borderRadius = '60px';
+                alreadyToast.style.fontWeight = 'bold';
+                alreadyToast.style.fontFamily = 'Orbitron, monospace';
+                alreadyToast.style.zIndex = '2100';
+                alreadyToast.style.borderLeft = '4px solid cyan';
+                alreadyToast.style.fontSize = '16px';
+                document.body.appendChild(alreadyToast);
+                setTimeout(() => alreadyToast.remove(), 2000);
+                return false;
+            }
+            
+            // 增加统计
+            if(choice === '玩游戏') voteData.玩游戏++;
+            else if(choice === '拍视频') voteData.拍视频++;
+            else if(choice === '刷视频') voteData.刷视频++;
+            persistStats();
+            updateStatsDisplay();
+            
+            // 记录该设备已投票
+            localStorage.setItem(VOTED_KEY, 'true');
+            // 存储投票选项（用于美观）
+            localStorage.setItem('user_vote_choice', choice);
+            
+            // 显示感谢框
+            showThanks();
+            
+            // 可选控制台输出，方便老师收集
+            console.log(`[赛博投票] 收到答案: ${choice} | 当前统计: 玩游戏 ${voteData.玩游戏}, 拍视频 ${voteData.拍视频}, 刷视频 ${voteData.刷视频}`);
+            return true;
+        }
+        
+        // 给气泡绑定弹跳 + 投票 (且仅当未投票时触发)
+        function bindBubbleEvents() {
+            const gameBubble = document.getElementById('voteGame');
+            const videoBubble = document.getElementById('voteVideo');
+            const scrollBubble = document.getElementById('voteScroll');
+            
+            const bubbles = [gameBubble, videoBubble, scrollBubble];
+            
+            function handleBubbleClick(e) {
+                // 获取实际气泡元素（可能点到内部span）
+                let targetBubble = e.currentTarget;
+                if(!targetBubble.classList || !targetBubble.classList.contains('bubble')) {
+                    targetBubble = targetBubble.closest('.bubble');
+                    if(!targetBubble) return;
+                }
+                
+                // 如果已经禁用 (已投票全局禁用) 则阻止
+                if(hasVoted()) {
+                    // 显示提醒但无弹跳
+                    const warnDiv = document.createElement('div');
+                    warnDiv.innerText = '🔮 你已投过票，感谢参与 🔮';
+                    warnDiv.style.cssText = 'position:fixed; bottom:30%; left:50%; transform:translateX(-50%); background:#000; color:#0ff; padding:12px 22px; border-radius:60px; font-weight:bold; z-index:3000; font-family:monospace; border-left:4px solid magenta;';
+                    document.body.appendChild(warnDiv);
+                    setTimeout(() => warnDiv.remove(), 1500);
+                    return;
+                }
+                
+                // 弹跳特效
+                targetBubble.classList.add('bounce-effect');
+                setTimeout(() => {
+                    targetBubble.classList.remove('bounce-effect');
+                }, 300);
+                
+                // 获取选项值
+                let choice = '';
+                if(targetBubble.id === 'voteGame') choice = '玩游戏';
+                else if(targetBubble.id === 'voteVideo') choice = '拍视频';
+                else if(targetBubble.id === 'voteScroll') choice = '刷视频';
+                
+                if(choice) {
+                    castVote(choice);
+                    // 投票成功后禁用所有气泡的点击（视觉置灰）
+                    disableBubblesAfterVote();
+                }
+            }
+            
+            // 绑定事件
+            gameBubble.addEventListener('click', handleBubbleClick);
+            videoBubble.addEventListener('click', handleBubbleClick);
+            scrollBubble.addEventListener('click', handleBubbleClick);
+        }
+        
+        // 投票后全局禁用气泡点击，并添加样式
+        function disableBubblesAfterVote() {
+            const allBubbles = document.querySelectorAll('.bubble');
+            allBubbles.forEach(bubble => {
+                bubble.classList.add('disabled-bubble');
+                // 移除原有的事件监听避免二次触发，但是因为已有标记hasVoted，事件里会优先判断，但为了完美加禁用样式
+                // 实际上 handleBubbleClick 开头已经防重复，但是添加禁止类更友好
+                bubble.style.pointerEvents = 'none';
+            });
+        }
+        
+        // 页面加载时，如果已经投票过，直接禁用所有气泡并恢复感谢信息（但不用再弹感谢，避免骚扰）
+        function syncVotedStateOnLoad() {
+            if(hasVoted()) {
+                disableBubblesAfterVote();
+                // 可以在控制台提示已经投票
+                console.log('检测到已有投票记录，已禁用气泡选择');
+                // 如果想显示一条安静消息
+                const restoredMsg = document.createElement('div');
+                restoredMsg.innerText = '💾 您已参与过投票 · 谢谢支持 💾';
+                restoredMsg.style.position = 'fixed';
+                restoredMsg.style.bottom = '130px';
+                restoredMsg.style.left = '50%';
+                restoredMsg.style.transform = 'translateX(-50%)';
+                restoredMsg.style.background = '#000000aa';
+                restoredMsg.style.backdropFilter = 'blur(12px)';
+                restoredMsg.style.padding = '8px 20px';
+                restoredMsg.style.borderRadius = '40px';
+                restoredMsg.style.fontSize = '13px';
+                restoredMsg.style.color = '#0ff';
+                restoredMsg.style.fontFamily = 'monospace';
+                restoredMsg.style.zIndex = '999';
+                document.body.appendChild(restoredMsg);
+                setTimeout(() => restoredMsg.remove(), 2800);
+            }
+            // 更新显示统计
+            updateStatsDisplay();
+        }
+        
+        // ---------- 生成二维码（当前页面URL） ----------
+        function generateQR() {
+            const qrcodeDiv = document.getElementById('qrcode');
+            if(!qrcodeDiv) return;
+            qrcodeDiv.innerHTML = ''; // 清空
+            const currentUrl = window.location.href;
+            try {
+                new QRCode(qrcodeDiv, {
+                    text: currentUrl,
+                    width: 128,
+                    height: 128,
+                    colorDark: "#00ffff",
+                    colorLight: "#0a0f1e",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } catch(e) {
+                qrcodeDiv.innerHTML = `<div style="color:cyan; font-size:12px;">📡 扫码投票<br>${currentUrl.substring(0,35)}</div>`;
+                console.warn("二维码生成备用", e);
+            }
+        }
+        
+        // 为增加赛博朋克风格，可添加鼠标悬浮粒子感 (可忽略)
+        function addGlowEffect() {
+            // 轻量悬浮增强
+            const bubbles = document.querySelectorAll('.bubble');
+            bubbles.forEach(b => {
+                b.addEventListener('mouseenter', () => {
+                    if(!hasVoted()) b.style.transform = 'scale(1.02)';
+                });
+                b.addEventListener('mouseleave', () => {
+                    if(!hasVoted()) b.style.transform = 'scale(1)';
+                });
+            });
+        }
+        
+        // 初始化程序
+        function init() {
+            bindBubbleEvents();
+            syncVotedStateOnLoad();
+            generateQR();
+            addGlowEffect();
+            // 附加动态统计刷新
+            window.addEventListener('storage', function(e) {
+                if(e.key === 'vote_stats' || e.key === 'cyber_vote_submitted') {
+                    location.reload(); // 简单重载同步投票状态，确保多人场景展示统计（但非必需，简洁为主）
+                }
+            });
+        }
+        
+        init();
+    })();
+</script>
+</body>
+</html>
